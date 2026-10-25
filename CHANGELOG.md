@@ -38,6 +38,7 @@ Williams](https://togaware.com/Graham.Williams.html).
 
 ## 1.0 New Secure Key Handling
 
++ Update to latest solidui and solidpod [1.0.21 20261025 gjw]
 + Date-stamp comments at the start rather than the end [1.0.20 20260914 gjw]
 + Update to solidpod 1.0.22 and solidui 1.0.41 [1.0.19 20260914 gjw]
 + Remember the window size between sessions [1.0.18 20260913 gjw]
