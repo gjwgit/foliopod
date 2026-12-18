@@ -10,8 +10,7 @@ install locally the latest version from the [Solid Community
 AU](https://solidcommunity.au) or directly:
 
 + **Android** as
-[apk](https://solidcommunity.au/installers/foliopod.apk) or
-[aab](https://solidcommunity.au/installers/foliopod.aab);
+[apk](https://solidcommunity.au/installers/foliopod.apk);
 + **GNU/Linux** as
 [deb](https://solidcommunity.au/installers/foliopod_amd64.deb) or
 [snap](https://solidcommunity.au/installers/foliopod_amd64.snap) or
