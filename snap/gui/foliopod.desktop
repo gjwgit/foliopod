@@ -5,4 +5,5 @@ Exec=foliopod
 Icon=${SNAP}/meta/gui/icon.png
 Terminal=false
 Type=Application
-Categories=Utility;
+Categories=Utility;Finance;
+Keywords=finance;accounts;shares;superannuation;solid;pod;

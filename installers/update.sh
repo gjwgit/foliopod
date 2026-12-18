@@ -11,19 +11,32 @@
 APP=$(basename "$(dirname "$(pwd)")")
 REP=$(git remote get-url origin | sed -E 's#.*[/:]([^/]+)/[^/]+(\.git)?$#\1#')
 
+# 20261030 gjw The installer host and folder are the app's install.host
+# and install.folder in .copier-answers.yml, rendered here by the
+# gjwgit/fluttertmpl Copier template.
+
 HOST=solidcommunity.au
 FLDR=/var/www/html/web/installers/
 DEST=${HOST}:${FLDR}
 
 ssh ${HOST} 'if [ ! -d ${FLDR} ]; then mkdir ${FLDR}; chown gjw:gjw ${FLDR}; fi'
 
-# From the recent 'Build Installers' workflows, identify the 'Bump
-# version' pushes to the repository and get the latest one as the one
-# we want to download the artefacts.
+# 20261101 gjw ARCHIVE is git ignored, so a fresh clone has none until
+# something makes it. Everything fetched below is archived there.
 
-bumpId=$(gh run list --limit 100 --json databaseId,displayTitle,workflowName \
-	     | jq -r '.[] | select(.workflowName | startswith("Build Installers")) | select(.displayTitle | startswith("Bump version") or startswith("Build installers")) | .databaseId' \
-	     | head -n 1)
+mkdir -p ARCHIVE
+
+# 20261112 gjw Everything is taken from the LATEST 'Build Installers'
+# run, whatever its commit message, skipping only the runs that built
+# nothing (a push not asking for installers is skipped). A target that
+# run did not build is skipped below, never taken from an earlier run:
+# a failed snap once shipped the previous version's snap beside the new
+# deb.
+
+latestRun=$(gh run list --limit 100 --json databaseId,displayTitle,workflowName,conclusion \
+		| jq -c '[.[] | select(.workflowName | startswith("Build Installers")) | select(.conclusion != "skipped")] | first // empty')
+
+bumpId=$(jq -r '.databaseId // empty' <<< "${latestRun}")
 
 echo "Github action id: $bumpId"
 
@@ -32,11 +45,24 @@ if [[ -z "${bumpId}" ]]; then
     exit 1
 fi
 
-commitMsg=$(gh run list --limit 100 --json databaseId,displayTitle,workflowName \
-	     | jq -r '.[] | select(.workflowName | startswith("Build Installers")) | select(.displayTitle | startswith("Bump version") or startswith("Build installers")) | .displayTitle' \
-	     | head -n 1)
+commitMsg=$(jq -r '.displayTitle' <<< "${latestRun}")
 
 echo "Commit: \"$commitMsg\""
+
+# 20261103 gjw The id of the artifact named with the first of the given
+# suffixes that the run built, or nothing when it built none of them.
+
+artifact() {
+    local suffix id
+    for suffix in "$@"; do
+	id=$(gh api -H "Accept: application/vnd.github+json" "/repos/${REP}/${APP}/actions/runs/${bumpId}/artifacts?per_page=100" \
+		 --jq ".artifacts[] | select(.name | endswith(\"${suffix}\")) | .id" 2>/dev/null | head -n 1)
+	if [[ "${id}" =~ ^[0-9]+$ ]]; then
+	    echo "${id}"
+	    return
+	fi
+    done
+}
 
 status=$(gh run view ${bumpId} --json status --jq '.status')
 conclusion=$(gh run view ${bumpId} --json conclusion --jq '.conclusion')
@@ -85,15 +111,10 @@ if [[ "${status}" == "completed" ]]; then
 
     TARGET="${APP}_amd64.deb"
 
-    # 20260123 gjw Note that this obtains the latest available
-    # linxu-deb artifact, which is not necessarily the one from the
-    # latest bumpId if it failed to be build for the latest bumpId.
-
-    artifactId=$(gh api -H "Accept: application/vnd.github+json" /repos/${REP}/${APP}/actions/artifacts \
-		    --jq '.artifacts[] | select(.name | endswith("-linux-deb")) | .id' | head -n 1)
+    artifactId=$(artifact -linux-deb)
 
     if [[ -z "${artifactId}" ]]; then
-	echo "No artifact found."
+	echo "Not built by this run: skipped."
     else
 	echo "artifact id: $artifactId"
 	gh api -H "Accept: application/vnd.github+json" repos/${REP}/${APP}/actions/artifacts/${artifactId}/zip > artifact.zip
@@ -116,10 +137,9 @@ if [[ "${status}" == "completed" ]]; then
 
     TARGET="${APP}_amd64.snap"
 
-    artifactId=$(gh api -H "Accept: application/vnd.github+json" /repos/${REP}/${APP}/actions/artifacts \
-		    --jq '.artifacts[] | select(.name | endswith("-linux-snap")) | .id' | head -n 1)
+    artifactId=$(artifact -linux-snap)
     if [[ -z "${artifactId}" ]]; then
-	echo "No artifact found."
+	echo "Not built by this run: skipped."
     else
 	echo "artifact id: $artifactId"
 	gh api -H "Accept: application/vnd.github+json" repos/${REP}/${APP}/actions/artifacts/${artifactId}/zip > artifact.zip
@@ -136,15 +156,79 @@ if [[ "${status}" == "completed" ]]; then
 
     echo ""
 
+    # 20261028 gjw The Flatpak is now built by the workflow too.
+    # Archived as <app>_<version>_amd64.flatpak beside the deb.
+
+    echo '******************** UPLOAD LINUX FLATPAK'
+
+    TARGET="${APP}_amd64.flatpak"
+
+    artifactId=$(artifact -linux-flatpak)
+    if [[ -z "${artifactId}" ]]; then
+	echo "Not built by this run: skipped."
+    else
+	echo "artifact id: $artifactId"
+	gh api -H "Accept: application/vnd.github+json" repos/${REP}/${APP}/actions/artifacts/${artifactId}/zip > artifact.zip
+	unzip -o artifact.zip
+	fname=$(unzip -l artifact.zip | awk 'NR==4 {print $4}')
+	touch ${fname} # Timestamp with current date/time
+	rm -f artifact.zip
+	echo  "Installing as ${DEST}${TARGET}"
+	rsync -avzh ${fname} ${DEST}${TARGET}
+	ssh ${HOST} "cd ${FLDR}; chmod 0644 ${TARGET}"
+	echo  "Archive as installers/ARCHIVE/${APP}_${version}_amd64.flatpak"
+	mv -f ${fname} ARCHIVE/${APP}_${version}_amd64.flatpak
+    fi
+
+    echo ""
+
+    # 20261028 gjw The apk and aab are now built and signed by the
+    # workflow. Archived as <app>-<version>.apk/.aab, the names `make
+    # upload_android` looks for.
+
+    for ext in apk aab; do
+
+	echo "******************** UPLOAD ANDROID ${ext^^}"
+
+	TARGET="${APP}.${ext}"
+
+	artifactId=$(artifact -android-${ext})
+
+	if [[ -z "${artifactId}" ]]; then
+	    echo "Not built by this run: skipped."
+	else
+	    echo "artifact id: $artifactId"
+	    gh api -H "Accept: application/vnd.github+json" repos/${REP}/${APP}/actions/artifacts/${artifactId}/zip > artifact.zip
+	    unzip -o artifact.zip
+	    fname=$(unzip -l artifact.zip | awk 'NR==4 {print $4}')
+	    touch ${fname} # Timestamp with current date/time
+	    rm -f artifact.zip
+
+	    # 20261031 gjw The aab is for the Play Store (make
+	    # upload_android) and is only archived, not offered for
+	    # download.
+
+	    if [[ "${ext}" == "apk" ]]; then
+		echo  "Installing as ${DEST}${TARGET}"
+		rsync -avzh ${fname} ${DEST}${TARGET}
+		ssh ${HOST} "cd ${FLDR}; chmod 0644 ${TARGET}"
+	    fi
+	    echo  "Archive as installers/ARCHIVE/${APP}-${version}.${ext}"
+	    mv -f ${fname} ARCHIVE/${APP}-${version}.${ext}
+	fi
+
+	echo ""
+
+    done
+
     echo '******************** UPLOAD LINUX ZIP'
 
     TARGET="${APP}-linux.zip"
 
-    artifactId=$(gh api -H "Accept: application/vnd.github+json" /repos/${REP}/${APP}/actions/artifacts \
-		    --jq '.artifacts[] | select(.name | endswith("-linux-zip")) | .id' | head -n 1)
+    artifactId=$(artifact -linux-zip)
 
     if [[ -z "${artifactId}" ]]; then
-	echo "No artifact found."
+	echo "Not built by this run: skipped."
     else
 	echo "artifact id: $artifactId"
 	gh api -H "Accept: application/vnd.github+json" repos/${REP}/${APP}/actions/artifacts/${artifactId}/zip > artifact.zip
@@ -161,36 +245,54 @@ if [[ "${status}" == "completed" ]]; then
 
     echo ""
 
-    echo '******************** UPLOAD MACOS ZIP ORIGINAL'
+    # 20261008 gjw <app>-macos.dmg and <app>-macos.zip are the default
+    # macOS installers. They are the notarized builds when there are any,
+    # and otherwise the ad-hoc builds, so an app without the Developer ID
+    # secrets still has a macOS download under the default name.
+    #
+    # Both are taken from the run, notarized over ad hoc.
 
-    artifactId=$(gh api -H "Accept: application/vnd.github+json" /repos/${REP}/${APP}/actions/artifacts \
-		    --jq '.artifacts[] | select(.name | endswith("-macos-zip")) | .id' | head -n 1)
+    for ext in dmg zip; do
+
+	echo "******************** UPLOAD MACOS ${ext^^}"
+
+	TARGET="${APP}-macos.${ext}"
+
+	artifactId=$(artifact -notarized-macos-${ext} -adhoc-macos-${ext})
+
+	if [[ -z "${artifactId}" ]]; then
+	    echo "Not built by this run: skipped."
+	else
+	    echo "artifact id: $artifactId"
+	    gh api -H "Accept: application/vnd.github+json" repos/${REP}/${APP}/actions/artifacts/${artifactId}/zip > artifact.zip
+	    unzip artifact.zip
+	    fname=$(unzip -l artifact.zip | awk 'NR==4 {print $4}')
+	    touch ${fname} # Timestamp with current date/time
+	    rm -f artifact.zip
+	    echo  "Installing ${fname} as ${DEST}${TARGET}"
+	    rsync -avzh ${fname} ${DEST}${TARGET}
+	    ssh ${HOST} "cd ${FLDR}; chmod 0644 ${TARGET}"
+
+	    # The ad-hoc build is archived by its own section below.
+
+	    if [[ "${fname}" == *-notarized-* ]]; then
+		echo  "Archive as installers/ARCHIVE/${APP}_${version}_notarized_macos.${ext}"
+		mv ${fname} ARCHIVE/${APP}_${version}_notarized_macos.${ext}
+	    else
+		rm -f ${fname}
+	    fi
+	fi
+
+	echo ""
+
+    done
+
+    echo '******************** UPLOAD MACOS DMG AD HOC'
+
+    artifactId=$(artifact -adhoc-macos-dmg)
 
     if [[ -z "${artifactId}" ]]; then
-	echo "No artifact found."
-    else
-	echo "artifact id: $artifactId"
-	gh api -H "Accept: application/vnd.github+json" repos/${REP}/${APP}/actions/artifacts/${artifactId}/zip > artifact.zip
-	unzip artifact.zip
-	fname=$(unzip -l artifact.zip | awk 'NR==4 {print $4}')
-	touch ${fname} # Timestamp with current date/time
-	rm -f artifact.zip
-	echo  "Installing as ${DEST}${APP}-macos.zip"
-	rsync -avzh ${APP}-macos.zip ${DEST}
-	ssh ${HOST} "cd ${FLDR}; chmod 0644 ${APP}-macos.zip"
-	echo  "Archive as installers/ARCHIVE/${APP}_${version}_macos.zip"
-	mv ${APP}-macos.zip ARCHIVE/${APP}_${version}_macos.zip
-    fi
-
-    echo ""
-
-    echo '******************** UPLOAD MACOS DMG ORIGINAL'
-
-    artifactId=$(gh api -H "Accept: application/vnd.github+json" /repos/${REP}/${APP}/actions/artifacts \
-		    --jq '.artifacts[] | select(.name | endswith("-macos-dmg")) | .id' | head -n 1)
-
-    if [[ -z "${artifactId}" ]]; then
-	echo "No artifact found."
+	echo "Not built by this run: skipped."
     else
         echo "artifact id: $artifactId"
         gh api -H "Accept: application/vnd.github+json" \
@@ -209,19 +311,42 @@ if [[ "${status}" == "completed" ]]; then
 
     echo ""
 
-    # 20251222 gjw
+    echo '******************** UPLOAD MACOS ZIP AD HOC'
+
+    artifactId=$(artifact -adhoc-macos-zip)
+
+    if [[ -z "${artifactId}" ]]; then
+	echo "Not built by this run: skipped."
+    else
+	echo "artifact id: $artifactId"
+	gh api -H "Accept: application/vnd.github+json" repos/${REP}/${APP}/actions/artifacts/${artifactId}/zip > artifact.zip
+	unzip artifact.zip
+	fname=$(unzip -l artifact.zip | awk 'NR==4 {print $4}')
+	touch ${fname} # Timestamp with current date/time
+	rm -f artifact.zip
+	echo  "Installing as ${DEST}${fname}"
+	rsync -avzh ${fname} ${DEST}
+	ssh ${HOST} "cd ${FLDR}; chmod 0644 ${fname}"
+	echo  "Archive as installers/ARCHIVE/${APP}_${version}_macos.zip"
+	mv ${fname} ARCHIVE/${APP}_${version}_macos.zip
+    fi
+
+    echo ""
+
+    # 20251222 gjw The macOS and iOS signed/certified builds are under
+    # development with the notepod app. Once it is working there we
+    # can migrate all other apps.
     #
-    #    The macOS and iOS signed/certified builds are under
-    #    development with the notepod app. Once it is working there we
-    #    can migrate all other apps.
+    # 20260921 gjw The above targets are the most recent work with
+    # todopod to get a working macOS installer. The final solution
+    # will be some combination of the below and the above.
 
     echo '******************** UPLOAD MACOS ZIP UNSIGNED'
 
-    artifactId=$(gh api -H "Accept: application/vnd.github+json" /repos/${REP}/${APP}/actions/artifacts \
-		    --jq '.artifacts[] | select(.name | endswith("-macos-unsigned-zip")) | .id' | head -n 1)
+    artifactId=$(artifact -macos-unsigned-zip)
 
     if [[ -z "${artifactId}" ]]; then
-	echo "No artifact found."
+	echo "Not built by this run: skipped."
     else
 	echo "artifact id: $artifactId"
 	gh api -H "Accept: application/vnd.github+json" repos/${REP}/${APP}/actions/artifacts/${artifactId}/zip > artifact.zip
@@ -240,11 +365,10 @@ if [[ "${status}" == "completed" ]]; then
 
     echo '******************** UPLOAD MACOS DMG UNSIGNED'
 
-    artifactId=$(gh api -H "Accept: application/vnd.github+json" /repos/${REP}/${APP}/actions/artifacts \
-		    --jq '.artifacts[] | select(.name | endswith("-macos-unsigned-dmg")) | .id' | head -n 1)
+    artifactId=$(artifact -macos-unsigned-dmg)
 
     if [[ -z "${artifactId}" ]]; then
-	echo "No artifact found."
+	echo "Not built by this run: skipped."
     else
 	echo "artifact id: $artifactId"
 	gh api -H "Accept: application/vnd.github+json" repos/${REP}/${APP}/actions/artifacts/${artifactId}/zip > artifact.zip
@@ -263,11 +387,10 @@ if [[ "${status}" == "completed" ]]; then
 
     echo '******************** UPLOAD MACOS DMG STAGING'
 
-    artifactId=$(gh api -H "Accept: application/vnd.github+json" /repos/${REP}/${APP}/actions/artifacts \
-		    --jq '.artifacts[] | select(.name | endswith("-macos-staging-dmg")) | .id' | head -n 1)
+    artifactId=$(artifact -macos-staging-dmg)
 
     if [[ -z "${artifactId}" ]]; then
-	echo "No artifact found."
+	echo "Not built by this run: skipped."
     else
 	echo "artifact id: $artifactId"
 	gh api -H "Accept: application/vnd.github+json" repos/${REP}/${APP}/actions/artifacts/${artifactId}/zip > artifact.zip
@@ -286,11 +409,10 @@ if [[ "${status}" == "completed" ]]; then
 
     echo '******************** UPLOAD MACOS DMG DEV'
 
-    artifactId=$(gh api -H "Accept: application/vnd.github+json" /repos/${REP}/${APP}/actions/artifacts \
-		    --jq '.artifacts[] | select(.name | endswith("-macos-dev-dmg")) | .id' | head -n 1)
+    artifactId=$(artifact -macos-dev-dmg)
 
     if [[ -z "${artifactId}" ]]; then
-	echo "No artifact found."
+	echo "Not built by this run: skipped."
     else
 	echo "artifact id: $artifactId"
 	gh api -H "Accept: application/vnd.github+json" repos/${REP}/${APP}/actions/artifacts/${artifactId}/zip > artifact.zip
@@ -307,13 +429,33 @@ if [[ "${status}" == "completed" ]]; then
 
     echo ""
 
-    echo '******************** UPLOAD WINDOWS INNO'
+    # 20261031 gjw The ipa is only archived, not offered for download.
 
-    artifactId=$(gh api -H "Accept: application/vnd.github+json" /repos/${REP}/${APP}/actions/artifacts \
-		    --jq '.artifacts[] | select(.name | endswith("-windows-inno")) | .id' | head -n 1)
+    echo '******************** ARCHIVE iOS IPA'
+
+    artifactId=$(artifact -ipa)
 
     if [[ -z "${artifactId}" ]]; then
-	echo "No artifact found."
+	echo "Not built by this run: skipped."
+    else
+	echo "artifact id: $artifactId"
+	gh api -H "Accept: application/vnd.github+json" repos/${REP}/${APP}/actions/artifacts/${artifactId}/zip > artifact.zip
+	unzip artifact.zip
+	fname=$(unzip -l artifact.zip | awk 'NR==4 {print $4}')
+	touch ${fname} # Timestamp with current date/time
+	rm -f artifact.zip
+	echo  "Archive as installers/ARCHIVE/${APP}_${version}.ipa"
+	mv ${fname} ARCHIVE/${APP}_${version}.ipa
+    fi
+
+    echo ""
+
+    echo '******************** UPLOAD WINDOWS INNO'
+
+    artifactId=$(artifact -windows-inno)
+
+    if [[ -z "${artifactId}" ]]; then
+	echo "Not built by this run: skipped."
     else
 	echo "artifact id: $artifactId"
 	gh api -H "Accept: application/vnd.github+json" repos/${REP}/${APP}/actions/artifacts/${artifactId}/zip > artifact.zip
@@ -326,17 +468,21 @@ if [[ "${status}" == "completed" ]]; then
 	ssh ${HOST} "cd ${FLDR}; chmod 0644 ${fname}"
 	echo  "Archive as installers/ARCHIVE/${APP}_${version}_windows_inno.exe"
 	mv ${fname} ARCHIVE/${APP}_${version}_windows_inno.exe
+
+	# 20261210 gjw Only the unversioned exe goes to the server. Every
+	# release also leaving a versioned copy there piled them up. The
+	# versioned copy a winget manifest pins is now uploaded by `make
+	# winget` (support/winget.sh), only for a release sent to winget.
     fi
 
     echo ""
 
     echo '******************** UPLOAD WINDOWS ZIP'
 
-    artifactId=$(gh api -H "Accept: application/vnd.github+json" /repos/${REP}/${APP}/actions/artifacts \
-		    --jq '.artifacts[] | select(.name | endswith("-windows-zip")) | .id' | head -n 1)
+    artifactId=$(artifact -windows-zip)
 
     if [[ -z "${artifactId}" ]]; then
-	echo "No artifact found."
+	echo "Not built by this run: skipped."
     else
 	echo "artifact id: $artifactId"
 	gh api -H "Accept: application/vnd.github+json" repos/${REP}/${APP}/actions/artifacts/${artifactId}/zip > artifact.zip

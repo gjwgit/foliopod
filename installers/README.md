@@ -1,6 +1,6 @@
 <!-- markdownlint-disable MD013 -->
 
-# Folio Pod Installers
+# FolioPod Installers
 
 Flutter supports multiple platform targets. Flutter based apps can run
 native on Android, iOS, Linux, MacOS, and Windows, as well as directly
@@ -17,8 +17,8 @@ Run the app online: [**web**](https://foliopod.solidcommunity.au).
 Download the latest version:
 
 + **Android**
-  [aab](https://solidcommunity.au/installers/foliopod.aab) or
   [apk](https://solidcommunity.au/installers/foliopod.apk);
+
 + **GNU/Linux**
   [deb](https://solidcommunity.au/installers/foliopod_amd64.deb) or
   [snap](https://solidcommunity.au/installers/foliopod_amd64.snap) or
@@ -97,8 +97,8 @@ Then set up your local installation (only required once):
 ln -s ${HOME}/.local/share/foliopod/foliopod ${HOME}/.local/bin/
 wget https://raw.githubusercontent.com/gjwgit/foliopod/dev/installers/app.desktop -O ${HOME}/.local/share/applications/foliopod.desktop
 sed -i "s/USER/$(whoami)/g" ${HOME}/.local/share/applications/foliopod.desktop
-mkdir -p ${HOME}/.local/share/icons/hicolor/256x256/apps/
-wget https://github.com/gjwgit/foliopod/raw/dev/installers/app.png -O ${HOME}/.local/share/icons/hicolor/256x256/apps/foliopod.png
+mkdir -p ${HOME}/.local/share/icons/hicolor/512x512/apps/
+wget https://github.com/gjwgit/foliopod/raw/dev/assets/images/app_icon_square.png -O ${HOME}/.local/share/icons/hicolor/512x512/apps/foliopod.png
 ```
 
 To install for any user on the computer:
@@ -107,7 +107,7 @@ To install for any user on the computer:
 sudo unzip foliopod-linux.zip -d /opt/foliopod
 sudo ln -s /opt/foliopod/foliopod /usr/local/bin/
 wget https://raw.githubusercontent.com/gjwgit/foliopod/dev/installers/app.desktop -O ${HOME}/usr/local/share/applications/foliopod.desktop
-wget https://github.com/gjwgit/foliopod/raw/dev/installers/app.png -O ${HOME}/use/local/share/icons/foliopod.png
+wget https://github.com/gjwgit/foliopod/raw/dev/assets/images/app_icon_square.png -O ${HOME}/use/local/share/icons/foliopod.png
 ```
 
 Once installed you can run the app from the GNOME desktop through
@@ -128,7 +128,7 @@ app. The app should run without the warning next time.
 ## Web -- No Installation Required
 
 No installer is required for a browser based experience of
-Foliopod. Simply visit
+FolioPod. Simply visit
 [https://foliopod.solidcommunity.au](https://foliopod.solidcommunity.au).
 
 Also, your Web browser will provide an option in its menus to install

@@ -1,0 +1,43 @@
+# Changes here will be overwritten by Copier. Change a value with
+# `copier update --data key=value` or by editing it here and running
+# `copier update`.
+_commit: v0.8.17
+_src_path: gh:gjwgit/fluttertmpl
+kind: app
+android: true
+app: foliopod
+owner: gjwgit
+copyright: 2026, Togaware Pty Ltd
+publisher: Togaware Pty Ltd
+name: FolioPod
+summary: Privacy preserving financial folio manager
+comment: Private, secure financial folio manager
+categories:
+- Utility
+- Finance
+keywords:
+- finance
+- accounts
+- shares
+- superannuation
+- solid
+- pod
+build: {}
+deb:
+  section: utils
+snap: {}
+flatpak: null
+stores: {}
+windows:
+  appid: c536d84a-e490-4000-88d0-14f5e026ced6
+install:
+  folder: /var/www/html/web/installers/
+  host: solidcommunity.au
+  prod: true
+  url: https://solidcommunity.au/installers/
+description: |
+  FolioPod collects your different financial accounts, including,
+  bank, shares, superannuation, and summarises your current position
+  and securely stores the data in your
+  personal online data store (Pods) within a Data Vault hosted by your
+  Solid Server of choice.
