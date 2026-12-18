@@ -11,9 +11,8 @@
 
 library;
 
-import 'package:flutter/material.dart';
-
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A read-only date display that opens a picker on tap.
 class EventDateRow extends StatelessWidget {

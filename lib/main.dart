@@ -31,8 +31,8 @@
 library;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
 
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:solidui/solidui.dart';
 import 'package:window_manager/window_manager.dart';
@@ -134,7 +134,6 @@ class _FolioPodAppState extends State<FolioPodApp> {
       ),
       themeMode: solidThemeNotifier.themeMode,
       home: SolidLogin(
-        required: false,
         appDirectory: appDirectory,
         title: appTitle.replaceAll(' - ', '\n'),
         image: const AssetImage('assets/images/app_image.jpg'),

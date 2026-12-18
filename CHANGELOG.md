@@ -36,6 +36,10 @@ then please show some ❤️ and tap on the star at
 This app is authored by [Graham
 Williams](https://togaware.com/Graham.Williams.html).
 
+## 1.1 Material UI and solidui 2
+
++ Move to material_ui and solidui 2.1, and require login [1.1.0 20261219 gjw]
+
 ## 1.0 New Secure Key Handling
 
 + Update to latest solidui and solidpod [1.0.21 20261025 gjw]

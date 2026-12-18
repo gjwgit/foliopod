@@ -8,9 +8,8 @@
 
 library;
 
-import 'package:flutter/material.dart';
-
 import 'package:emacs_text_field/emacs_text_field.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A two-line growing note field, as used by every editor dialog.
 class EventNoteField extends StatelessWidget {

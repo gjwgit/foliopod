@@ -12,10 +12,9 @@
 
 library;
 
-import 'package:flutter/material.dart';
-
 import 'package:gap/gap.dart';
 import 'package:markdown_tooltip/markdown_tooltip.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The balance alongside the share price or the interest rate.
 class AccountAmountsRow extends StatelessWidget {

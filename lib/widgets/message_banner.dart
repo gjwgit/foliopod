@@ -8,9 +8,8 @@
 
 library;
 
-import 'package:flutter/material.dart';
-
 import 'package:gap/gap.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// An inline banner reporting the outcome of an action (e.g. an export
 /// or import), coloured by success or error.

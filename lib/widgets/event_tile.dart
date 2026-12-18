@@ -8,10 +8,9 @@
 
 library;
 
-import 'package:flutter/material.dart';
-
 import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:foliopod/constants/app.dart' show baseCurrency;
 import 'package:foliopod/models/account_event.dart';
