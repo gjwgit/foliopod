@@ -32,7 +32,11 @@ class AccountTotalBar extends StatelessWidget {
 Totals across the listed accounts. Interest FY is the income earned
 since 1 July, and Monthly is the estimated monthly income at the
 current rates — offset accounts are left out of it, since their figure
-is loan interest saved rather than income earned.
+is loan interest saved rather than income earned. Monthly Benefit is
+that saving instead: the home loan interest the offset accounts save
+each month at the loan rate recorded on them. Benefit FY is the loan
+interest they have saved since 1 July, from their balances and loan
+rates over that time. Neither is added into any other figure.
 
 ''';
     }
@@ -51,6 +55,11 @@ reference rates (frankfurter.app)$dated. ${excluded}Interest FY is the
 income earned since 1 July, and Monthly is the estimated monthly
 income at the current rates — offset accounts are left out of it,
 since their figure is loan interest saved rather than income earned.
+Monthly Benefit is that saving instead: the home loan interest the
+offset accounts save each month at the loan rate recorded on them.
+Benefit FY is the loan interest they have saved since 1 July, from
+their balances and loan rates over that time. Neither is added into
+any other figure.
 
 ''';
   }
@@ -66,6 +75,8 @@ since their figure is loan interest saved rather than income earned.
     var balance = 0.0;
     var interestFY = 0.0;
     var monthly = 0.0;
+    var benefit = 0.0;
+    var benefitFY = 0.0;
     var unconverted = 0;
     for (final a in accounts) {
       final b = PortfolioService.audValue(a);
@@ -79,8 +90,16 @@ since their figure is loan interest saved rather than income earned.
       // An offset account's figure is loan interest saved rather than
       // income earned, so it is left out of the monthly total — adding
       // it would overstate what the portfolio brings in. 20260731 gjw
-      if (!a.isOffset) {
-        monthly += PortfolioService.audEstimatedMonthly(a) ?? 0;
+      //
+      // 20261221 gjw The offsets' loan interest saved is reported on its
+      // own as the monthly Benefit, so it informs without being added in.
+
+      final m = PortfolioService.audEstimatedMonthly(a) ?? 0;
+      if (a.isOffset) {
+        benefit += m;
+        benefitFY += PortfolioService.audBenefitFY(a) ?? 0;
+      } else {
+        monthly += m;
       }
     }
     final count = accounts.length;
@@ -105,35 +124,73 @@ since their figure is loan interest saved rather than income earned.
               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
             ),
           ],
-          const Spacer(),
-          MarkdownTooltip(
-            message: _totalsHelp(foreign, ratesDate, unconverted),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (monthly > 0) ...[
-                  Text(
-                    'Monthly  ${foreign ? 'A' : ''}'
-                    '\$${fmt.format(monthly)}',
-                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+          // 20261221 gjw With the Benefit figure the totals can outgrow a
+          // narrow window, so they scale down to fit rather than overflow.
+
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: MarkdownTooltip(
+                  message: _totalsHelp(foreign, ratesDate, unconverted),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (benefit > 0) ...[
+                        Text(
+                          'Monthly Benefit  ${foreign ? 'A' : ''}'
+                          '\$${fmt.format(benefit)}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                      ],
+                      if (benefitFY > 0) ...[
+                        Text(
+                          'Benefit FY  ${foreign ? 'A' : ''}'
+                          '\$${fmt.format(benefitFY)}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                      ],
+                      if (monthly > 0) ...[
+                        Text(
+                          'Monthly  ${foreign ? 'A' : ''}'
+                          '\$${fmt.format(monthly)}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                      ],
+                      Text(
+                        'Interest FY  ${foreign ? 'A' : ''}'
+                        '\$${fmt.format(interestFY)}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Text(
+                        'Total  ${foreign ? 'A' : ''}\$${fmt.format(balance)}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: cs.primary,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 16),
-                ],
-                Text(
-                  'Interest FY  ${foreign ? 'A' : ''}'
-                  '\$${fmt.format(interestFY)}',
-                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                 ),
-                const SizedBox(width: 16),
-                Text(
-                  'Total  ${foreign ? 'A' : ''}\$${fmt.format(balance)}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: cs.primary,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ],

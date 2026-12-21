@@ -49,6 +49,70 @@ void main() {
     });
   });
 
+  group('benefitSince', () {
+    final from = DateTime(2026, 7, 1);
+    final to = DateTime(2027, 7, 1);
+
+    Account offset() => Account.open(
+      name: 'Offset',
+      type: AccountType.offset,
+      openingBalance: 10000,
+      rate: 6,
+      date: DateTime(2026, 1, 1),
+    );
+
+    test('a steady balance saves the loan rate over the year', () {
+      // 10,000 at 6% over 365 days.
+      expect(
+        PortfolioService.benefitSince(offset(), from, to),
+        closeTo(600, 1e-6),
+      );
+    });
+
+    test('follows rate changes and balance updates part way', () {
+      final a = offset()
+          .applyEvent(
+            AccountEvent(
+              date: DateTime(2027, 1, 1),
+              type: AccountEventType.rateChange,
+              rate: 3,
+            ),
+          )
+          .applyEvent(
+            AccountEvent(
+              date: DateTime(2027, 1, 1),
+              type: AccountEventType.balanceUpdate,
+              amount: 20000,
+            ),
+          );
+      // 184 days of 10,000 at 6% then 181 days of 20,000 at 3%.
+      final expected = 10000 * 0.06 * 184 / 365 + 20000 * 0.03 * 181 / 365;
+      expect(
+        PortfolioService.benefitSince(a, from, to),
+        closeTo(expected, 1e-6),
+      );
+    });
+
+    test('nothing is saved before the offset was opened', () {
+      final a = Account.open(
+        name: 'Offset',
+        type: AccountType.offset,
+        openingBalance: 10000,
+        rate: 6,
+        date: DateTime(2027, 1, 1),
+      );
+      expect(
+        PortfolioService.benefitSince(a, from, to),
+        closeTo(10000 * 0.06 * 181 / 365, 1e-6),
+      );
+    });
+
+    test('is zero for an account that is not an offset', () {
+      final a = Account.open(name: 'Saver', openingBalance: 10000, rate: 6);
+      expect(PortfolioService.benefitSince(a, from, to), 0);
+    });
+  });
+
   group('estimatedMonthly', () {
     test('is a twelfth of the annual rate on the balance', () {
       final a = Account.open(

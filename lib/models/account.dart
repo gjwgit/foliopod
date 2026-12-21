@@ -360,6 +360,22 @@ class Account {
     return latest?.price;
   }
 
+  /// The interest rate in force immediately before [date], from the
+  /// opening and rate-change entries. Zero when no rate had been
+  /// recorded by then. 20261221 gjw
+  double rateAt(DateTime date) {
+    AccountEvent? latest;
+    for (final e in events) {
+      if (e.rate == null || !e.date.isBefore(date)) continue;
+      if (e.type != AccountEventType.created &&
+          e.type != AccountEventType.rateChange) {
+        continue;
+      }
+      if (latest == null || !e.date.isBefore(latest.date)) latest = e;
+    }
+    return latest?.rate ?? 0;
+  }
+
   /// Whether a share price has already been recorded on the calendar day
   /// of [date]. The automatic price series is kept to one mark a day;
   /// the value shown in the app still tracks the freshest fetched price,
@@ -383,6 +399,11 @@ class Account {
 
   /// Whether this account offsets a loan. Its rate represents interest
   /// saved rather than interest earned. 20260731 gjw
+  ///
+  /// The rate recorded on an offset is the current interest rate of the
+  /// home loan it offsets. It is informational only: it is never added
+  /// into any balance or total, and serves to estimate the benefit the
+  /// offset brings. 20261221 gjw
   bool get isOffset => type == AccountType.offset;
 
   /// What the income earned on this kind of account is called, for use
@@ -415,6 +436,12 @@ class Account {
 
   /// Formatted current rate, e.g. `4.35% p.a.`.
   String get rateStr => '${currentRate.toStringAsFixed(2)}% p.a.';
+
+  /// The rate as it reads after the balance: `at 4.35% p.a.`, or for an
+  /// offset `offsetting a loan at 6.20% p.a.`, since that rate is the
+  /// home loan's rather than the account's own. 20261221 gjw
+  String get rateClause =>
+      isOffset ? 'offsetting a loan at $rateStr' : 'at $rateStr';
 }
 
 const _sentinel = Object();

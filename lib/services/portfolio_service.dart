@@ -98,6 +98,47 @@ class PortfolioService {
     return ExchangeService.toAud(monthly, account.currency);
   }
 
+  /// The loan interest an offset account saved over [from, to), in its
+  /// own currency: each stretch between history entries contributes its
+  /// balance at the loan rate then in force, accrued daily over a
+  /// 365-day year as loan interest usually is. Zero for any other kind
+  /// of account. An estimate only, ignoring compounding. 20261221 gjw
+  static double benefitSince(Account account, DateTime from, DateTime to) {
+    if (!account.isOffset) return 0;
+    final cuts = {
+      for (final e in account.events)
+        if (e.date.isAfter(from) && e.date.isBefore(to)) e.date,
+      to,
+    }.toList()..sort();
+    var total = 0.0;
+    var start = from;
+    for (final cut in cuts) {
+      // 20261221 gjw No entry falls inside (start, cut), so the balance
+      // and rate just before the cut held throughout the stretch.
+
+      final days =
+          _calendar(cut).difference(_calendar(start)).inMinutes /
+          Duration.minutesPerDay;
+      total += account.balanceAt(cut) * account.rateAt(cut) / 100 * days / 365;
+      start = cut;
+    }
+    return total;
+  }
+
+  // 20261221 gjw Measure stretches on the calendar, as UTC, so a
+  // daylight-saving change does not make a day an hour short or long.
+
+  static DateTime _calendar(DateTime d) =>
+      DateTime.utc(d.year, d.month, d.day, d.hour, d.minute);
+
+  /// The loan interest an offset saved this financial year, normalised
+  /// to AUD. Null when its currency cannot be converted. 20261221 gjw
+  static double? audBenefitFY(Account account) {
+    final now = DateTime.now();
+    final saved = benefitSince(account, Account.fyStart(now), now);
+    return ExchangeService.toAud(saved, account.currency);
+  }
+
   /// Income earned this financial year (interest and bonus for cash,
   /// dividends for shares) normalised to AUD.
   static double? audIncomeFY(Account account) =>

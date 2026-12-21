@@ -17,6 +17,7 @@ import 'package:foliopod/models/account.dart';
 import 'package:foliopod/models/account_event.dart';
 import 'package:foliopod/pages/edit_fields/event_amount_field.dart';
 import 'package:foliopod/pages/edit_fields/event_note_field.dart';
+import 'package:foliopod/pages/edit_fields/record_type_help.dart';
 import 'package:foliopod/pages/event_date_row.dart';
 import 'package:foliopod/services/money_format.dart';
 
@@ -125,64 +126,11 @@ class _RecordEventState extends State<RecordEvent> with UnsavedChangesMixin {
   /// units or rate field.
   String? get _moneyPrefix => '${currencySymbol(widget.account.currency)} ';
 
-  static const _superTypeHelp = '''
-
-**What to record**
-
-- **Contribution** — money paid into the fund by you or your
-  employer; added to the balance.
-- **Earnings** — the investment return credited by the fund. Enter a
-  negative amount for a loss. Counts as income earned.
-- **Fee** — an administration, investment or insurance charge
-  deducted from the balance.
-- **Balance Update** — set the balance to match your fund statement;
-  the old balance is kept in the history.
-
-''';
-
-  static const _cashTypeHelp = '''
-
-**What to record**
-
-- **Interest** — interest credited by the bank; added to the balance.
-- **Deposit** — money deposited into the account; added to the
-  balance.
-- **Fee** — an account or transaction charge; deducted from the
-  balance.
-- **Rate Change** — the bank changed the interest rate; the old rate is
-  kept in the history.
-- **Balance Update** — set the balance to match the bank; the old
-  balance is kept in the history.
-
-''';
-
-  static const _sharesTypeHelp = '''
-
-**What to record**
-
-- **Buy** — units acquired; added to the holding, with the price paid
-  recorded for the history.
-- **Sell** — units disposed of; subtracted from the holding.
-- **Dividend** — cash dividend received; counts as income earned and
-  leaves the units unchanged.
-- **Price Update** — a newly observed share price; the old price is
-  kept in the history. One is recorded automatically each day the
-  fetched price has moved.
-- **Balance Update** — set the units held to match your broker; the
-  old figure is kept in the history.
-
-''';
-
-  /// The dropdown's guidance, matching the kind of account.
-  String get _typeHelp {
-    if (_shares) return _sharesTypeHelp;
-    return _superFund ? _superTypeHelp : _cashTypeHelp;
-  }
-
   String get _valueLabel => switch (_type) {
     AccountEventType.interest => 'Base interest',
     AccountEventType.deposit => 'Amount deposited',
-    AccountEventType.rateChange => 'New rate % p.a.',
+    AccountEventType.rateChange =>
+      widget.account.isOffset ? 'New loan rate % p.a.' : 'New rate % p.a.',
     AccountEventType.buy => 'Units bought',
     AccountEventType.sell => 'Units sold',
     AccountEventType.dividend => 'Dividend received',
@@ -395,13 +343,13 @@ class _RecordEventState extends State<RecordEvent> with UnsavedChangesMixin {
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'Currently ${a.balanceStr} at ${a.rateStr}',
+                  'Currently ${a.balanceStr} ${a.rateClause}',
                   style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                 ),
               ),
               const Gap(12),
               MarkdownTooltip(
-                message: _typeHelp,
+                message: recordTypeHelp(widget.account),
                 child: DropdownButtonFormField<AccountEventType>(
                   initialValue: _type,
                   decoration: const InputDecoration(

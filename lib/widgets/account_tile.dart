@@ -66,7 +66,10 @@ class AccountTile extends StatelessWidget {
           : '@ —';
     }
     if (account.isSuper && account.currentRate == 0) return null;
-    return account.rateStr;
+
+    // 20261221 gjw An offset's rate is its home loan's, so say so.
+
+    return account.isOffset ? 'Loan ${account.rateStr}' : account.rateStr;
   }
 
   /// The change in value since 1 July and, where a rate is recorded, the
@@ -153,10 +156,45 @@ class AccountTile extends StatelessWidget {
 **$_monthlyLabel**
 
 What the current balance would ${account.isOffset ? 'save' : 'earn'} in
-a month at ${account.rateStr}, as a twelfth of the annual rate. An
+a month at ${account.isOffset ? 'the home loan rate of ' : ''}${account.rateStr},
+as a twelfth of the annual rate. An
 estimate only: it takes no account of compounding, of fees, of any
 conditions attached to a bonus rate, or of the balance changing during
 the month.
+
+''';
+
+  // 20261221 gjw An offset earns no interest, so its FY figure is the
+  // loan interest it has saved since 1 July instead.
+
+  String get _fyStr {
+    if (!account.isOffset) return account.interestFYStr;
+    final now = DateTime.now();
+    final saved = PortfolioService.benefitSince(
+      account,
+      Account.fyStart(now),
+      now,
+    );
+    return formatCurrencyAmount(saved, account.currency);
+  }
+
+  String get _fyHelp => account.isOffset
+      ? '''
+
+**Benefit this FY**
+
+The home loan interest this offset has saved since 1 July (the current
+financial year), from its balance and the loan rate recorded over that
+time. An estimate only, and not added into any total income.
+
+'''
+      : '''
+
+**Income this FY**
+
+Total earned since 1 July (the current financial year) — interest
+including any bonus interest, dividends for a shareholding, or
+investment earnings for a superannuation fund.
 
 ''';
 
@@ -371,17 +409,9 @@ yet.
                         ),
                       ),
                     MarkdownTooltip(
-                      message: '''
-
-**Income this FY**
-
-Total earned since 1 July (the current financial year) — interest
-including any bonus interest, dividends for a shareholding, or
-investment earnings for a superannuation fund.
-
-''',
+                      message: _fyHelp,
                       child: Text(
-                        'FY ${account.interestFYStr}',
+                        'FY $_fyStr',
                         style: TextStyle(
                           fontSize: 12,
                           color: cs.onSurfaceVariant,

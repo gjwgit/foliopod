@@ -400,6 +400,7 @@ above to the one the shares trade in.
                   isNew: _isNew,
                   isShares: _isShares,
                   isSuper: _isSuper,
+                  isOffset: _type == AccountType.offset,
                 ),
                 const Gap(12),
                 if (_isNew)
@@ -409,15 +410,27 @@ above to the one the shares trade in.
                     onChanged: (d) => setState(() => _opened = d),
                   )
                 else
-                  SwitchListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Closed'),
-                    subtitle: const Text(
-                      'Keep the history but exclude from totals.',
+                  MarkdownTooltip(
+                    message: '''
+
+**Closed**
+
+Turn this on once the account has been closed at the bank. It moves
+to the Closed section of the Accounts screen and is left out of the
+totals, including the Benefit of a closed offset, while its full
+history is kept. Turn it off again to reopen the account.
+
+''',
+                    child: SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Closed'),
+                      subtitle: const Text(
+                        'Keep the history but exclude from totals.',
+                      ),
+                      value: _isClosed,
+                      onChanged: (v) => setState(() => _isClosed = v),
                     ),
-                    value: _isClosed,
-                    onChanged: (v) => setState(() => _isClosed = v),
                   ),
                 const Gap(12),
                 EventNoteField(controller: _note),

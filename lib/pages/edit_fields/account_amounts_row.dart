@@ -29,6 +29,9 @@ class AccountAmountsRow extends StatelessWidget {
   final bool isShares;
   final bool isSuper;
 
+  /// Whether the account offsets a loan, so the rate is the loan's.
+  final bool isOffset;
+
   const AccountAmountsRow({
     super.key,
     required this.balance,
@@ -37,6 +40,7 @@ class AccountAmountsRow extends StatelessWidget {
     required this.isNew,
     required this.isShares,
     required this.isSuper,
+    required this.isOffset,
   });
 
   String get _balanceHelp => isNew
@@ -80,7 +84,20 @@ price series.
 
 ''';
 
-  String get _rateHelp => isNew
+  // 20261221 gjw An offset earns nothing itself: its rate is the home
+  // loan's, recorded only to estimate the benefit of the offset.
+
+  String get _rateHelp => isOffset
+      ? '''
+
+**Home loan rate**
+
+The current interest rate of the home loan this account offsets (% per
+annum). It is for information only — never added into any balance or
+total — and estimates the interest the offset saves each month.
+${isNew ? '' : 'Use the Record button on the account to record a change.\n'}
+'''
+      : isNew
       ? '''
 
 **Interest rate**
@@ -151,9 +168,11 @@ change.
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(
-                        labelText: 'Rate % p.a.',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: isOffset
+                            ? 'Loan rate % p.a.'
+                            : 'Rate % p.a.',
+                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),

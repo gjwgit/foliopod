@@ -47,6 +47,32 @@ void main() {
     });
   });
 
+  // ── rateClause ─────────────────────────────────────────────────────────────
+
+  group('rateClause', () {
+    test('a cash account quotes its own rate', () {
+      expect(open().rateClause, 'at 4.00% p.a.');
+    });
+
+    test('an offset quotes the home loan rate it offsets', () {
+      final a = Account.open(
+        name: 'Offset',
+        type: AccountType.offset,
+        rate: 6.2,
+      );
+      expect(a.rateClause, 'offsetting a loan at 6.20% p.a.');
+    });
+
+    test('an offset loan rate is not income earned', () {
+      final a = Account.open(
+        name: 'Offset',
+        type: AccountType.offset,
+        rate: 6.2,
+      );
+      expect(a.earned(), 0);
+    });
+  });
+
   // ── applyEvent ─────────────────────────────────────────────────────────────
 
   group('applyEvent', () {

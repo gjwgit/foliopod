@@ -120,7 +120,7 @@ class AccountHistory extends StatelessWidget {
   String _rateOrPrice(Account account) {
     // A super fund has no headline rate to quote.
     if (account.isSuper && account.currentRate == 0) return '';
-    if (!account.isShares) return 'at ${account.rateStr}';
+    if (!account.isShares) return account.rateClause;
     final price = PortfolioService.priceFor(account);
     return price != null
         ? 'at ${formatCurrencyAmount(price, account.currency)} each'

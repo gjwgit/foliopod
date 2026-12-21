@@ -73,6 +73,25 @@ void main() {
     });
   });
 
+  group('rate line', () {
+    testWidgets('an offset shows its rate as the loan rate', (tester) async {
+      await pumpTile(tester, of(AccountType.offset));
+      expect(find.text('Loan 4.80% p.a.'), findsOneWidget);
+    });
+
+    testWidgets('an offset FY figure is its benefit', (tester) async {
+      // Opened before 1 July at a 4.8% loan rate, so it has saved some.
+      await pumpTile(tester, of(AccountType.offset));
+      expect(find.text('FY \$0.00'), findsNothing);
+      expect(find.textContaining(RegExp(r'^FY \$')), findsOneWidget);
+    });
+
+    testWidgets('a savings account shows a plain rate', (tester) async {
+      await pumpTile(tester, of(AccountType.savings));
+      expect(find.text('4.80% p.a.'), findsOneWidget);
+    });
+  });
+
   group('narrow tiles', () {
     testWidgets('the middle column is dropped when there is no room', (
       tester,

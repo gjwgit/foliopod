@@ -69,7 +69,22 @@ void main() {
 
     testWidgets('an offset alone leaves no monthly figure', (tester) async {
       await pumpBar(tester, [of(AccountType.offset)]);
-      expect(find.textContaining('Monthly'), findsNothing);
+      // Only its Monthly Benefit, not the income figure.
+      expect(find.textContaining(RegExp(r'^Monthly  ')), findsNothing);
+    });
+
+    testWidgets('reports an offset as a Monthly Benefit', (tester) async {
+      await pumpBar(tester, [of(AccountType.savings), of(AccountType.offset)]);
+      // 10,000 offsetting a loan at 4.8% saves 40 a month, kept apart.
+      expect(find.text('Monthly Benefit  \$40.00'), findsOneWidget);
+      // Opened before 1 July, so it has saved something this FY too.
+      expect(find.textContaining('Benefit FY'), findsOneWidget);
+      expect(find.text('Monthly  \$40.00'), findsOneWidget);
+    });
+
+    testWidgets('no offset means no Benefit figure', (tester) async {
+      await pumpBar(tester, [of(AccountType.savings)]);
+      expect(find.textContaining('Benefit'), findsNothing);
     });
 
     testWidgets('foreign amounts are converted to AUD', (tester) async {

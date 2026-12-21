@@ -37,6 +37,7 @@ Williams](https://togaware.com/Graham.Williams.html).
 
 ## 1.1 Material UI and solidui 2
 
++ Record an offset's loan rate and show its benefit [1.1.1 20261221 gjw]
 + Move to material_ui and solidui 2.1, and require login [1.1.0 20261219 gjw]
 
 ## 1.0 New Secure Key Handling
