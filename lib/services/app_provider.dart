@@ -226,12 +226,17 @@ class AppProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Append [event] to the account with [accountId], updating the derived
-  /// balance/rate via Account.applyEvent.
+  /// Add [event] to the account with [accountId], replaying the history
+  /// so the balance, rate and each entry's derived fields are recomputed.
+  ///
+  /// 20261221 gjw Replay rather than append via Account.applyEvent: an
+  /// entry may be back-dated, and appending took its previous rate and
+  /// balance from the account's current state rather than from the
+  /// entries dated before it, and left later entries uncorrected.
   void recordEvent(String accountId, AccountEvent event) {
     _accounts = [
       for (final a in _accounts)
-        if (a.id == accountId) a.applyEvent(event) else a,
+        if (a.id == accountId) a.rebuilt([...a.events, event]) else a,
     ];
     notifyListeners();
   }

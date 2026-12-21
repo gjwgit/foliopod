@@ -136,8 +136,20 @@ class AccountHistory extends StatelessWidget {
     final middle = _rateOrPrice(account);
     return 'Currently ${account.holdingStr}${_audNote(account)}'
         '${middle.isEmpty ? '' : ' $middle'} — '
-        '${account.interestFYStr} ${account.incomeLabel} since 1 July. '
+        '${_fyClause(account)} since 1 July. '
         'Tap an entry to edit it.';
+  }
+
+  // 20261221 gjw An offset earns no interest of its own: report the
+  // loan interest it has saved, as the account tile does.
+
+  String _fyClause(Account account) {
+    if (!account.isOffset) {
+      return '${account.interestFYStr} ${account.incomeLabel}';
+    }
+    final saved = PortfolioService.benefitFY(account);
+    return '${formatCurrencyAmount(saved, account.currency)} loan interest '
+        'saved';
   }
 
   @override

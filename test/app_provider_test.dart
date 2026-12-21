@@ -110,6 +110,33 @@ void main() {
       expect(updated.events.last.previous, 4.0);
     });
 
+    test('a back-dated entry slots into the history', () {
+      final a = make(rate: 6.05).applyEvent(
+        AccountEvent(
+          date: DateTime(2026, 3, 1),
+          type: AccountEventType.rateChange,
+          rate: 6.59,
+        ),
+      );
+      final p = fresh([a]);
+      p.recordEvent(
+        a.id,
+        AccountEvent(
+          date: DateTime(2026, 2, 1),
+          type: AccountEventType.deposit,
+          amount: 500,
+        ),
+      );
+      final updated = p.allAccounts.single;
+      expect(updated.currentRate, 6.59);
+      expect(updated.currentBalance, 1500);
+      expect(updated.events[1].type, AccountEventType.deposit);
+      expect(updated.events[1].balance, 1500);
+      // The later rate change keeps the rate in force before it.
+      expect(updated.events.last.previous, 6.05);
+      expect(updated.events.last.balance, 1500);
+    });
+
     test('only the targeted account changes', () {
       final a = make(name: 'A');
       final b = make(name: 'B');

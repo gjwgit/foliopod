@@ -292,6 +292,19 @@ void main() {
       expect(b.events.last.previous, 4.5);
     });
 
+    test('the opening entry replays first on its date', () {
+      final a = open(rate: 6.05);
+      final rate = ev(
+        AccountEventType.rateChange,
+        rate: 6.05,
+        date: a.events.single.date,
+      );
+      final b = a.rebuilt([rate, ...a.events]);
+      expect(b.events.first.type, AccountEventType.created);
+      expect(b.events.last.previous, 6.05);
+      expect(b.events.last.balance, 1000);
+    });
+
     test('interest sums are preserved through a rebuild', () {
       final a = sample();
       final b = a.rebuilt(a.events);

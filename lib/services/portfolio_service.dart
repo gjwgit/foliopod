@@ -131,13 +131,17 @@ class PortfolioService {
   static DateTime _calendar(DateTime d) =>
       DateTime.utc(d.year, d.month, d.day, d.hour, d.minute);
 
+  /// The loan interest an offset saved this financial year, in its own
+  /// currency. 20261221 gjw
+  static double benefitFY(Account account) {
+    final now = DateTime.now();
+    return benefitSince(account, Account.fyStart(now), now);
+  }
+
   /// The loan interest an offset saved this financial year, normalised
   /// to AUD. Null when its currency cannot be converted. 20261221 gjw
-  static double? audBenefitFY(Account account) {
-    final now = DateTime.now();
-    final saved = benefitSince(account, Account.fyStart(now), now);
-    return ExchangeService.toAud(saved, account.currency);
-  }
+  static double? audBenefitFY(Account account) =>
+      ExchangeService.toAud(benefitFY(account), account.currency);
 
   /// Income earned this financial year (interest and bonus for cash,
   /// dividends for shares) normalised to AUD.

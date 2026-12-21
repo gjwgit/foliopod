@@ -277,7 +277,9 @@ class Account {
 
   /// Rebuild the account from [rawEvents], recomputing the balance, rate
   /// and every event's derived `previous` and `balance` fields by
-  /// replaying the events in date order (ties keep their given order).
+  /// replaying the events in date order. On the same date the opening
+  /// entry comes first, since nothing can precede it; other ties keep
+  /// their given order.
   ///
   /// Used after a history entry is edited or deleted — a change to a past
   /// event invalidates everything derived after it, so replay from
@@ -286,7 +288,9 @@ class Account {
     final indexed = rawEvents.asMap().entries.toList()
       ..sort((x, y) {
         final c = x.value.date.compareTo(y.value.date);
-        return c != 0 ? c : x.key.compareTo(y.key);
+        if (c != 0) return c;
+        final o = _opensFirst(x.value).compareTo(_opensFirst(y.value));
+        return o != 0 ? o : x.key.compareTo(y.key);
       });
     var account = copyWith(
       currentBalance: 0,
@@ -301,6 +305,10 @@ class Account {
     }
     return account;
   }
+
+  /// Sort key putting an opening entry ahead of others on its date.
+  static int _opensFirst(AccountEvent e) =>
+      e.type == AccountEventType.created ? 0 : 1;
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 

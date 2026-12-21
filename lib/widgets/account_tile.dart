@@ -169,13 +169,10 @@ the month.
 
   String get _fyStr {
     if (!account.isOffset) return account.interestFYStr;
-    final now = DateTime.now();
-    final saved = PortfolioService.benefitSince(
-      account,
-      Account.fyStart(now),
-      now,
+    return formatCurrencyAmount(
+      PortfolioService.benefitFY(account),
+      account.currency,
     );
-    return formatCurrencyAmount(saved, account.currency);
   }
 
   String get _fyHelp => account.isOffset

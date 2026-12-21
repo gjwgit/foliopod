@@ -37,6 +37,7 @@ Williams](https://togaware.com/Graham.Williams.html).
 
 ## 1.1 Material UI and solidui 2
 
++ Keep back-dated and same-day history entries in order [1.1.2 20261221 gjw]
 + Record an offset's loan rate and show its benefit [1.1.1 20261221 gjw]
 + Move to material_ui and solidui 2.1, and require login [1.1.0 20261219 gjw]
 
