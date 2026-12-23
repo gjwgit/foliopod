@@ -22,6 +22,7 @@ import 'package:foliopod/screens/import_screen.dart';
 import 'package:foliopod/services/app_provider.dart'
     show AppProvider, StartupPhase;
 import 'package:foliopod/services/exchange_service.dart';
+import 'package:foliopod/services/pod_login_record.dart';
 import 'package:foliopod/services/price_service.dart';
 import 'package:foliopod/widgets/pod_refresh_action.dart';
 
@@ -59,31 +60,43 @@ class _AppScaffoldState extends State<AppScaffold> {
       }),
     );
 
+    // 20261223 gjw Runs again each time the app is pushed over the login
+    // page, so a login (or logout) from within the app lands here too. Logged
+    // out, or with the security key declined, the accounts live on this
+    // device; with a key in hand they live on the Pod, and load() merges the
+    // device accounts in.
+
     provider.setStartupPhase(StartupPhase.unlocking);
     try {
-      final webId = await getWebId();
-      if (webId == null || webId.isEmpty) return;
-      if (!mounted) return;
-      // 20261002 gjw Cancel on the security key prompt is not an error, and
-      // must not be treated as success.
-      //
-      // getKeyFromUserIfRequired returns false when the prompt was dismissed
-      // (solidui 1.3.0 widened it from void for exactly this). Before that,
-      // _isKeySaved was set true unconditionally, so the status bar claimed a
-      // cached key that was not there, and the Pod was then read with no key
-      // to decrypt it — "You must first set the security key!", once per
-      // file.
-      //
-      // Returning here leaves the user in the app with the prompt dismissed,
-      // which is what Cancel should mean. The key can still be entered from
-      // the status bar.
+      var onPod = false;
+      try {
+        onPod = await isUserLoggedIn();
+      } on Object catch (e) {
+        debugPrint('[AppScaffold] login state unknown, using device: $e');
+      }
 
-      final hasKey = await getKeyFromUserIfRequired(context, widget);
+      // 20261223 gjw From now on, start-up shows the login page whenever the
+      // saved session cannot be restored. Recorded before the security key
+      // is asked for: a login whose key was declined is a login all the same.
+
+      if (onPod) await PodLoginRecord.note();
+      if (onPod) {
+        if (!mounted) return;
+
+        // 20261002 gjw Cancel on the security key prompt is not an error, and
+        // must not be treated as success. getKeyFromUserIfRequired returns
+        // false when the prompt was dismissed, and the Pod is then not read
+        // with no key to decrypt it. The key can still be entered from the
+        // status bar.
+
+        onPod = await getKeyFromUserIfRequired(context, widget);
+        if (!mounted) return;
+        setState(() => _isKeySaved = onPod);
+      }
       if (!mounted) return;
-      setState(() => _isKeySaved = hasKey);
-      if (!hasKey) return;
+      provider.setOnPod(onPod);
       provider.setStartupPhase(StartupPhase.loading);
-      await provider.loadFromPod();
+      await provider.load();
 
       // Prices for whatever shareholdings were loaded, in the background
       // so a slow or blocked provider never delays the app. 20260729 gjw
@@ -124,9 +137,12 @@ class _AppScaffoldState extends State<AppScaffold> {
   /// exchange rates alongside. The returned flag reports whether the Pod
   /// data itself changed, which is what the refresh action reports.
   /// 20260729 gjw
+  ///
+  /// 20261223 gjw Off the Pod there is nothing to reload, so only the prices
+  /// and rates are refreshed, and no change is reported.
   Future<bool> _refreshAll() async {
     final provider = context.read<AppProvider>();
-    final changed = await provider.refreshFromPod();
+    final changed = provider.onPod && await provider.refreshFromPod();
     await ExchangeService.refresh();
     await PriceService.refresh(provider.heldSymbols, force: true);
     await _recordPrices(provider);
@@ -135,7 +151,7 @@ class _AppScaffoldState extends State<AppScaffold> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppProvider>();
+    final onPod = context.watch<AppProvider>().onPod;
     return SolidScaffold(
       showLogout: false,
       showLogin: false,
@@ -154,7 +170,11 @@ class _AppScaffoldState extends State<AppScaffold> {
               'https://github.com/gjwgit/foliopod/blob/dev/CHANGELOG.md',
         ),
         actions: [
-          buildPodRefreshAction(context: context, onRefresh: _refreshAll),
+          buildPodRefreshAction(
+            context: context,
+            onRefresh: _refreshAll,
+            onPod: onPod,
+          ),
         ],
       ),
       menu: [
@@ -198,8 +218,17 @@ class _AppScaffoldState extends State<AppScaffold> {
           onKeyStatusChanged: (hasKey) {
             final was = _isKeySaved;
             setState(() => _isKeySaved = hasKey);
+
+            // 20261223 gjw A key entered later, after it was declined at
+            // startup, moves the accounts from the device to the Pod. A key
+            // can outlive a logout, so the login is checked as well.
+
             if (hasKey && !was) {
-              context.read<AppProvider>().loadFromPod();
+              final provider = context.read<AppProvider>();
+              isUserLoggedIn().then((loggedIn) {
+                if (loggedIn) provider.setOnPod(true);
+                provider.load();
+              });
             }
           },
         ),

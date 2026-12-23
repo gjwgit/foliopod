@@ -7,7 +7,8 @@ and deposits made — with shareholdings and other assets to follow, so
 the one app answers the question of your current financial position.
 Everything is stored encrypted in your personal
 [Solid Pod](https://solidcommunity.au) so your data stays under your
-control.
+control. A Pod is optional: you can start using FolioPod straight
+away, with your accounts kept on your device until you log in.
 
 Where [BilliPod](https://github.com/gjwgit/billipod) watches what
 goes out, FolioPod watches what you have and what it earns.
@@ -125,6 +126,17 @@ app's `foliopod` directory on your Pod, encrypted by
 [solidpod](https://pub.dev/packages/solidpod). Use the app bar
 refresh button to reload from the Pod if another instance of the app
 has updated the data.
+
+Until you log in to a Pod (or if you decline the security key) your
+accounts are kept on this device instead, unencrypted in the app's
+private storage. On a device that has never been logged in to a Pod
+FolioPod opens straight into the app, and the close button on the
+login page does the same. The first time you log in with your
+security key, the accounts on the device are added to those on the
+Pod (an account the Pod already has, by id, keeps its Pod copy),
+saved to the Pod, and removed from the device. After that FolioPod
+starts with your Pod, showing the login page if the saved session
+has expired.
 
 ## Development
 

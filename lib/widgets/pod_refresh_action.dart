@@ -35,15 +35,23 @@ import 'package:solidui/solidui.dart';
 ///
 /// [onRefresh] reloads the in-memory data from the Pod and returns true if the
 /// data changed (the Pod had been updated elsewhere), false if already current.
+///
+/// 20261223 gjw [onPod] false (no Pod login, or the security key declined)
+/// keeps the action, which still refreshes the prices and rates, but the
+/// dialog says the data is on this device rather than claim a Pod check.
 SolidAppBarAction buildPodRefreshAction({
   required BuildContext context,
   required Future<bool> Function() onRefresh,
-  String tooltip = 'Refresh from Pod',
+  bool onPod = true,
+  String? tooltip,
 }) {
   return SolidAppBarAction(
     icon: Icons.refresh,
-    tooltip: tooltip,
-    onPressed: () => handlePodRefresh(context: context, onRefresh: onRefresh),
+    tooltip:
+        tooltip ??
+        (onPod ? 'Refresh from Pod' : 'Refresh prices and exchange rates'),
+    onPressed: () =>
+        handlePodRefresh(context: context, onRefresh: onRefresh, onPod: onPod),
   );
 }
 
@@ -54,6 +62,7 @@ SolidAppBarAction buildPodRefreshAction({
 Future<void> handlePodRefresh({
   required BuildContext context,
   required Future<bool> Function() onRefresh,
+  bool onPod = true,
 }) async {
   bool changed;
   try {
@@ -63,7 +72,9 @@ Future<void> handlePodRefresh({
     await _showRefreshDialog(
       context,
       title: 'Refresh failed',
-      message: 'Could not refresh from your Pod.\n\n$e',
+      message: onPod
+          ? 'Could not refresh from your Pod.\n\n$e'
+          : 'Could not refresh.\n\n$e',
       icon: Icons.error_outline,
       iconColor: Colors.red,
     );
@@ -72,7 +83,18 @@ Future<void> handlePodRefresh({
 
   if (!context.mounted) return;
 
-  if (changed) {
+  if (!onPod) {
+    await _showRefreshDialog(
+      context,
+      title: 'Refreshed',
+      message:
+          'Prices and exchange rates have been refreshed. Your data is kept '
+          'on this device: log in to a Pod, with your security key, to keep '
+          'it in your Pod instead.',
+      icon: Icons.check_circle_outline,
+      iconColor: Colors.blue,
+    );
+  } else if (changed) {
     await _showRefreshDialog(
       context,
       title: 'Data updated',

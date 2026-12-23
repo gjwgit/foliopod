@@ -35,6 +35,10 @@ then please show some ❤️ and tap on the star at
 This app is authored by [Graham
 Williams](https://togaware.com/Graham.Williams.html).
 
+## 1.2 Use Without a Pod
+
++ Use without a Pod, holdings go to the Pod on first login [1.2.0 20261223 gjw]
+
 ## 1.1 Material UI and solidui 2
 
 + Keep back-dated and same-day history entries in order [1.1.2 20261221 gjw]

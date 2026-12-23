@@ -15,8 +15,10 @@ import 'package:flutter/foundation.dart';
 import 'package:foliopod/constants/app.dart';
 import 'package:foliopod/models/account.dart';
 import 'package:foliopod/models/account_event.dart';
+import 'package:foliopod/services/local_store.dart';
 import 'package:foliopod/services/pod_service.dart';
-import 'package:foliopod/services/price_service.dart';
+import 'package:foliopod/utils/merge_local_accounts.dart';
+import 'package:foliopod/utils/price_marks.dart';
 
 /// Phases of app startup for phase-aware busy feedback.
 enum StartupPhase { idle, unlocking, loading, ready }
@@ -47,6 +49,23 @@ class AppProvider extends ChangeNotifier {
   bool get loading => _loading;
   String? get error => _error;
 
+  // 20261223 gjw Where the accounts live: on this device until a Pod login,
+  // then on the Pod. Set by AppScaffold once the login and security key are
+  // settled, so nothing is read from or written to a Pod we cannot decrypt.
+
+  bool _onPod = false;
+
+  /// True when accounts are read from and written to the Pod, false while
+  /// they are kept on this device ([LocalStore]).
+
+  bool get onPod => _onPod;
+
+  void setOnPod(bool onPod) {
+    if (_onPod == onPod) return;
+    _onPod = onPod;
+    notifyListeners();
+  }
+
   // ── Accounts ──────────────────────────────────────────────────────────────
 
   List<Account> get allAccounts => List.unmodifiable(_accounts);
@@ -70,52 +89,15 @@ class AppProvider extends ChangeNotifier {
   };
 
   /// Append a price-update entry to every shareholding whose freshly
-  /// fetched price differs from the last one recorded, so the history
-  /// carries the price series. Prices that have not moved add nothing,
-  /// and at most one mark is recorded per calendar day, which keeps the
-  /// history to a readable daily series rather than an entry every time
-  /// the app refreshes. Returns the number of accounts updated; the
-  /// caller saves. 20260730 gjw
+  /// fetched price has moved, at most once a day: see [recordPriceMarks].
+  /// Returns the number of accounts updated; the caller saves. 20260730 gjw
   int recordPriceUpdates({DateTime? at}) {
-    final when = at ?? DateTime.now();
-    final result = <Account>[];
-    var updated = 0;
-    for (final a in _accounts) {
-      if (!_shouldRecordPrice(a, when)) {
-        result.add(a);
-        continue;
-      }
-      result.add(
-        a.applyEvent(
-          AccountEvent(
-            date: when,
-            type: AccountEventType.priceUpdate,
-            price: PriceService.price(a.symbol),
-          ),
-        ),
-      );
-      updated++;
-    }
+    final (result, updated) = recordPriceMarks(_accounts, at ?? DateTime.now());
     if (updated > 0) {
       _accounts = result;
       notifyListeners();
     }
     return updated;
-  }
-
-  /// Whether to add a price mark for [account] on [when]: only for a
-  /// shareholding with a freshly fetched price, only when that price has
-  /// moved, and only once per calendar day. The price on display is
-  /// always the latest fetched one, so skipping the rest of the day's
-  /// movements thins the history without staling the figures.
-  /// 20260730 gjw
-  bool _shouldRecordPrice(Account account, DateTime when) {
-    if (!account.isShares || account.symbol == null) return false;
-    final fetched = PriceService.price(account.symbol);
-    if (fetched == null) return false;
-    if (account.hasPriceOn(when)) return false;
-    final recorded = account.currentPrice;
-    return recorded == null || (fetched - recorded).abs() >= 0.0001;
   }
 
   /// Total balance across open accounts.
@@ -149,18 +131,55 @@ class AppProvider extends ChangeNotifier {
 
   bool _testMode = false;
 
-  Future<void> loadFromPod() async {
+  /// Load the accounts from wherever they live ([onPod]).
+  ///
+  /// On the Pod, accounts kept on this device before the login are merged
+  /// in and saved, then cleared from the device: see [_mergeLocal].
+
+  Future<void> load() async {
     _loading = true;
     _error = null;
     notifyListeners();
-    final loaded = await PodService.loadAccounts(accountsFileName);
-    if (loaded == null) {
-      _error = 'Could not load accounts from Pod.';
-    } else {
-      _accounts = loaded;
+    try {
+      final loaded = _onPod
+          ? await PodService.loadAccounts(accountsFileName)
+          : await LocalStore.load();
+      if (loaded == null) {
+        _error = 'Could not load accounts from Pod.';
+      } else {
+        _accounts = loaded;
+
+        // 20261223 gjw Only a Pod that answered takes the device accounts. A
+        // failed read leaves them on the device for the next load, rather
+        // than saving them over Pod data that could not be seen.
+
+        if (_onPod) await _mergeLocal();
+      }
+    } catch (e) {
+      _error = _onPod
+          ? 'Could not load accounts from Pod.'
+          : 'Could not load accounts from this device.';
+      debugPrint('[AppProvider] load error: $e');
+    } finally {
+      _loading = false;
+      notifyListeners();
     }
-    _loading = false;
-    notifyListeners();
+  }
+
+  /// Add the accounts kept on this device to those just loaded from the
+  /// Pod, skipping any the Pod already has (by id), save, and clear the
+  /// device. The device copy is cleared only after the Pod write succeeds.
+
+  Future<void> _mergeLocal() async {
+    final (merged, added) = mergeLocalAccounts(
+      _accounts,
+      await LocalStore.load(),
+    );
+    if (added > 0) {
+      _accounts = merged;
+      if (await saveToPod() != null) return;
+    }
+    await LocalStore.clear();
   }
 
   /// A stable content signature of the accounts, used to detect whether a
@@ -178,13 +197,21 @@ class AppProvider extends ChangeNotifier {
   /// another instance/app), false if the data was already up to date.
   Future<bool> refreshFromPod() async {
     final before = _signature();
-    await loadFromPod();
+    await load();
     final after = _signature();
     return before != after;
   }
 
+  // 20261223 gjw The save keeps its name, but writes to this device rather
+  // than the Pod until [onPod] is set. LocalStore logs rather than throws,
+  // so there is never an error to report from the device.
+
   Future<String?> saveToPod() async {
     if (_testMode) return null;
+    if (!_onPod) {
+      await LocalStore.save(_accounts);
+      return null;
+    }
     final err = await PodService.saveAccounts(accountsFileName, _accounts);
     if (err != null) {
       _error = err;

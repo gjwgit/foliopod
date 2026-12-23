@@ -69,6 +69,11 @@ class PodService {
 
   /// Load accounts from [fileName] on the pod.
   /// Returns null on failure, empty list if file not yet created.
+  ///
+  /// 20261223 gjw The two are told apart so that accounts kept on the device
+  /// are merged into a Pod that merely has no accounts yet, but never written
+  /// over a Pod that could not be read. readPod throws for a missing file
+  /// rather than answering empty, so that is caught as empty too.
   static Future<List<Account>?> loadAccounts(String fileName) async {
     try {
       final ttl = await readPod(fileName);
@@ -79,6 +84,8 @@ class PodService {
       return list
           .map((j) => Account.fromJson(j as Map<String, dynamic>))
           .toList();
+    } on ResourceNotExistException {
+      return [];
     } catch (e) {
       debugPrint('[PodService] loadAccounts error ($fileName): $e');
       return null;
