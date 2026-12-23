@@ -37,6 +37,7 @@ Williams](https://togaware.com/Graham.Williams.html).
 
 ## 1.2 Use Without a Pod
 
++ Never save over Pod data that could not be read [1.2.1 20261224 gjw]
 + Use without a Pod, holdings go to the Pod on first login [1.2.0 20261223 gjw]
 
 ## 1.1 Material UI and solidui 2

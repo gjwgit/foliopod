@@ -129,4 +129,16 @@ void main() {
       expect(await PodLoginRecord.seen(), isTrue);
     });
   });
+
+  // 20261224 gjw A Pod that has not been read is never written: the list in
+  // memory may be empty, and saving it would replace the Pod's accounts.
+
+  group('AppProvider on an unread Pod', () {
+    test('refuses to save, leaving the Pod alone', () async {
+      final provider = AppProvider()..setOnPod(true);
+      final err = await provider.saveToPod();
+      expect(err, contains('not been read from your Pod'));
+      expect(provider.error, err);
+    });
+  });
 }

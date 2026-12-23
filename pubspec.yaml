@@ -1,7 +1,7 @@
 name: foliopod
 description: "FolioPod - Monitor Your Bank Accounts with Secure and Private Storage"
 publish_to: 'none'
-version: 1.2.0+12
+version: 1.2.1+13
 
 environment:
   sdk: ^3.11.3

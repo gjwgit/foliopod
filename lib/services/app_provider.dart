@@ -55,12 +55,21 @@ class AppProvider extends ChangeNotifier {
 
   bool _onPod = false;
 
+  // 20261224 gjw Whether the accounts in memory were read from the Pod. Until
+  // they are, nothing is written to the Pod: after a failed read the list in
+  // memory may be empty or part of it, and saving it would replace the
+  // accounts on the Pod. Cleared whenever [setOnPod] settles where the accounts
+  // live, which may be a different Pod, and set by a [load] that read it.
+
+  bool _podRead = false;
+
   /// True when accounts are read from and written to the Pod, false while
   /// they are kept on this device ([LocalStore]).
 
   bool get onPod => _onPod;
 
   void setOnPod(bool onPod) {
+    _podRead = false;
     if (_onPod == onPod) return;
     _onPod = onPod;
     notifyListeners();
@@ -148,6 +157,7 @@ class AppProvider extends ChangeNotifier {
         _error = 'Could not load accounts from Pod.';
       } else {
         _accounts = loaded;
+        if (_onPod) _podRead = true;
 
         // 20261223 gjw Only a Pod that answered takes the device accounts. A
         // failed read leaves them on the device for the next load, rather
@@ -211,6 +221,14 @@ class AppProvider extends ChangeNotifier {
     if (!_onPod) {
       await LocalStore.save(_accounts);
       return null;
+    }
+    if (!_podRead) {
+      const err =
+          'The accounts have not been read from your Pod yet. '
+          'Refresh from the Pod, then try again.';
+      _error = err;
+      notifyListeners();
+      return err;
     }
     final err = await PodService.saveAccounts(accountsFileName, _accounts);
     if (err != null) {
