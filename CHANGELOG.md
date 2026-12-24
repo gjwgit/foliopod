@@ -37,6 +37,7 @@ Williams](https://togaware.com/Graham.Williams.html).
 
 ## 1.2 Use Without a Pod
 
++ Say Unlocking your Pod at start up only with a Pod login [1.2.2 20261224 gjw]
 + Never save over Pod data that could not be read [1.2.1 20261224 gjw]
 + Use without a Pod, holdings go to the Pod on first login [1.2.0 20261223 gjw]
 
