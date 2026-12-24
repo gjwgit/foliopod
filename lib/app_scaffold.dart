@@ -12,7 +12,6 @@ import 'dart:async' show unawaited;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:solidpod/solidpod.dart';
 import 'package:solidui/solidui.dart';
 
 import 'package:foliopod/constants/app.dart';
@@ -22,7 +21,6 @@ import 'package:foliopod/screens/import_screen.dart';
 import 'package:foliopod/services/app_provider.dart'
     show AppProvider, StartupPhase;
 import 'package:foliopod/services/exchange_service.dart';
-import 'package:foliopod/services/pod_login_record.dart';
 import 'package:foliopod/services/price_service.dart';
 import 'package:foliopod/widgets/pod_refresh_action.dart';
 
@@ -77,12 +75,6 @@ class _AppScaffoldState extends State<AppScaffold> {
       } on Object catch (e) {
         debugPrint('[AppScaffold] login state unknown, using device: $e');
       }
-
-      // 20261223 gjw From now on, start-up shows the login page whenever the
-      // saved session cannot be restored. Recorded before the security key
-      // is asked for: a login whose key was declined is a login all the same.
-
-      if (onPod) await PodLoginRecord.note();
 
       // 20261224 gjw Only with a Pod login is there a Pod to unlock. Without
       // one the data comes from this device, and the overlay keeps saying

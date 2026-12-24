@@ -14,7 +14,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:foliopod/models/account.dart';
 import 'package:foliopod/services/app_provider.dart';
 import 'package:foliopod/services/local_store.dart';
-import 'package:foliopod/services/pod_login_record.dart';
 import 'package:foliopod/utils/merge_local_accounts.dart';
 
 Account _account(String name, {double balance = 1000}) => Account.open(
@@ -117,16 +116,6 @@ void main() {
 
       expect(await provider.refreshFromPod(), isTrue);
       expect(await provider.refreshFromPod(), isFalse);
-    });
-  });
-
-  group('PodLoginRecord', () {
-    test('is unseen until noted, then seen', () async {
-      expect(await PodLoginRecord.seen(), isFalse);
-
-      await PodLoginRecord.note();
-
-      expect(await PodLoginRecord.seen(), isTrue);
     });
   });
 

@@ -40,7 +40,6 @@ import 'package:window_manager/window_manager.dart';
 import 'package:foliopod/app_scaffold.dart';
 import 'package:foliopod/constants/app.dart';
 import 'package:foliopod/services/app_provider.dart';
-import 'package:foliopod/services/pod_login_record.dart';
 
 // 20260402 gjw Below is the main entry point for the application.  For main()
 // we require [async] because we asynchronously [await] the window manager as
@@ -82,27 +81,19 @@ void main() async {
     );
   }
 
-  // 20261223 gjw Skip the login page only on a device that has never been
-  // logged in to a Pod from FolioPod. See PodLoginRecord.
-
-  final skipLogin = !await PodLoginRecord.seen();
+  // 20261224 gjw solidui 2.3 now keeps the Pod login record and decides
+  // the startup, with skipLogin unset. See FolioPodApp.
 
   runApp(
     ChangeNotifierProvider(
       create: (_) => AppProvider(),
-      child: FolioPodApp(skipLogin: skipLogin),
+      child: const FolioPodApp(),
     ),
   );
 }
 
 class FolioPodApp extends StatefulWidget {
-  const FolioPodApp({super.key, this.skipLogin = true});
-
-  /// Whether to go straight into the app at start-up, rather than show the
-  /// login page. A saved session that can be restored goes straight in
-  /// either way. See PodLoginRecord.
-
-  final bool skipLogin;
+  const FolioPodApp({super.key});
 
   @override
   State<FolioPodApp> createState() => _FolioPodAppState();
@@ -149,12 +140,14 @@ class _FolioPodAppState extends State<FolioPodApp> {
       // rolopod. Accounts are kept on this device until the user logs in to a
       // Pod, from the status bar; they are then merged into the Pod. After
       // that a saved session is restored at start-up (autoLogin), so the Pod
-      // is used by default. Once a Pod has been used, a session that cannot be
-      // restored stops at the login page instead, whose close button still
-      // goes into the app with the accounts on this device.
+      // is used by default.
+      //
+      // 20261224 gjw solidui 2.3 now keeps the Pod login record and decides
+      // the startup, with skipLogin unset. Once a Pod has been used, a
+      // session that cannot be restored stops at the login page, whose close
+      // button still goes into the app with the accounts on this device.
 
       home: SolidLogin(
-        skipLogin: widget.skipLogin,
         appDirectory: appDirectory,
         title: appTitle.replaceAll(' - ', '\n'),
         image: const AssetImage('assets/images/app_image.jpg'),
